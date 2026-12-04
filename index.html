@@ -88,9 +88,13 @@ button.secondary{background:rgba(255,224,138,.07);color:var(--text);border:1px s
   gap:12px;
   align-items:flex-start;
 }
-.choice:hover{border-color:rgba(255,224,138,.62);background:rgba(212,175,55,.10)}
+@media (hover: hover) and (pointer: fine){
+  .choice:hover{border-color:rgba(255,224,138,.62);background:rgba(212,175,55,.10)}
+  .choice.selected:hover{border-color:rgba(255,224,138,.75);background:rgba(212,175,55,.16)}
+}
 .choice[disabled]{cursor:default}
 .choice-key{width:30px;min-width:30px;height:30px;border-radius:999px;background:rgba(255,255,255,.08);display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.choice.selected{border-color:rgba(255,224,138,.75);background:rgba(212,175,55,.16)}
 .choice.correct{border-color:rgba(142,240,192,.55);background:rgba(142,240,192,.12)}
 .choice.incorrect{border-color:rgba(255,141,141,.55);background:rgba(255,141,141,.12)}
 
@@ -260,12 +264,6 @@ button, .choice, .linkbtn {
   max-width: 100%;
   -webkit-overflow-scrolling: touch;
   tab-size: 2;
-}
-@media (hover: none) {
-  .choice:hover{
-    border-color: var(--border);
-    background: rgba(255,255,255,.04);
-  }
 }
 @media (max-width: 640px){
   body{
@@ -440,7 +438,7 @@ button, .choice, .linkbtn {
 
 
 
-/* ===== Extra smartphone stability patch for Java Gold prototype ===== */
+/* ===== Smartphone stability patch ===== */
 @media (max-width: 640px){
   .panel,
   .progress-shell{
@@ -524,6 +522,35 @@ button, .choice, .linkbtn {
   .save-actions button{width:100%}
 }
 
+
+/* ===== chapter-filtered bookmark review ===== */
+.review-filter-card{
+  margin:0 0 14px;
+  padding:14px;
+  border:1px solid var(--border);
+  border-radius:16px;
+  background:rgba(255,255,255,.025);
+}
+.review-filter-title{font-weight:800;margin-bottom:6px}
+.review-filter-desc{color:var(--muted);font-size:.86rem;line-height:1.55;margin-bottom:10px}
+.review-filter-controls{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.review-filter-select{
+  flex:1 1 240px;
+  min-width:0;
+  padding:12px 14px;
+  border-radius:12px;
+  border:1px solid var(--border);
+  background:var(--panel);
+  color:var(--text);
+  font:inherit;
+}
+.review-filter-count{margin-top:8px;color:var(--muted);font-size:.8rem}
+@media (max-width:640px){
+  .review-filter-controls{display:block}
+  .review-filter-select{width:100%;margin-bottom:10px}
+  .review-filter-controls button{width:100%}
+}
+
 /* ===== review bookmark checkbox ===== */
 .bookmark-box{
   margin:10px 0 14px;
@@ -557,6 +584,13 @@ button, .choice, .linkbtn {
   .bookmark-help{font-size:.78rem}
 }
 
+
+/* Cross-device bookmark sync */
+.cloud-sync-panel{border:1px solid var(--border,rgba(120,130,145,.35));border-radius:14px;padding:14px;margin-bottom:16px;background:rgba(120,130,145,.07)}
+.cloud-sync-title{font-weight:800;margin-bottom:6px}
+.cloud-sync-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:9px}
+.cloud-sync-status{font-size:.85rem;line-height:1.5;color:var(--muted)}
+.cloud-sync-actions button{max-width:100%}
 </style>
 </head>
 <body>
@@ -570,6 +604,16 @@ button, .choice, .linkbtn {
     <h2 style="margin-top:0;">メインメニュー</h2>
     <div class="sub" style="margin-bottom:18px;">出題範囲を選択してください。</div>
 
+    <div id="cloudSyncPanel" class="cloud-sync-panel">
+      <div class="cloud-sync-title">あとで復習・回答履歴：端末間同期</div>
+      <div id="cloudSyncStatus" class="cloud-sync-status" role="status" aria-live="polite">同期機能を確認中…</div>
+      <div id="cloudProgressStatus" class="cloud-sync-status" role="status" aria-live="polite">回答履歴：端末内保存</div>
+      <div class="cloud-sync-actions">
+        <button type="button" id="cloudLoginBtn" class="secondary" hidden>Googleでログインして同期</button>
+        <button type="button" id="cloudLogoutBtn" class="secondary" hidden>ログアウト</button>
+      </div>
+    </div>
+
     <div id="savedProgressBox" class="save-box hidden">
       <div class="save-title">前回の続きがあります</div>
       <div id="savedProgressText" class="save-text">保存済みの学習履歴を読み込みできます。</div>
@@ -577,7 +621,7 @@ button, .choice, .linkbtn {
         <button id="resumeSavedBtn" class="primary" type="button">続きから再開する</button>
         <button id="clearSavedBtn" class="secondary" type="button">保存履歴を削除する</button>
       </div>
-      <div class="save-mini">回答状況はこの端末のブラウザ内に保存されます。GitHubには送信されません。</div>
+      <div class="save-mini">回答履歴は端末内にも保存されます。Googleログイン中はFirestoreと同期します。</div>
     </div>
 
     <div id="menuButtons" class="choices"></div>
@@ -585,8 +629,8 @@ button, .choice, .linkbtn {
 
   <div id="progressShell" class="progress-shell hidden">
     <div class="progress-head">
-      <div id="progressLabel" class="progress-label">0 / 60問 正解</div>
-      <div id="progressRight" class="progress-label">0 / 60問 回答済み</div>
+      <div id="progressLabel" class="progress-label">0 / 0問 正解</div>
+      <div id="progressRight" class="progress-label">0 / 0問 回答済み</div>
     </div>
     <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
   </div>
@@ -595,7 +639,7 @@ button, .choice, .linkbtn {
     <div class="quiz-top-row" style="display:flex; gap:16px; align-items:stretch; margin-bottom:14px;">
       <div style="flex:1;">
         <div class="meta-row">
-          <div id="metaQuestionNo" class="pill">第1問 / 60問</div>
+          <div id="metaQuestionNo" class="pill">第0問 / 0問</div>
           <div id="metaChapter" class="pill">第1章</div>
           <div id="metaTopic" class="pill">基礎</div>
         </div>
@@ -626,7 +670,7 @@ button, .choice, .linkbtn {
         <input id="bookmarkCheckbox" type="checkbox" />
         <span id="bookmarkText">あとで復習する</span>
       </label>
-      <div class="bookmark-help">チェックした問題はこの端末のブラウザに保存され、メニューの「あとで復習」から解けます。</div>
+      <div class="bookmark-help">チェックした問題は端末内に保存されます。Googleログイン中は同じアカウントの他端末にも同期されます。</div>
     </div>
     <div id="choices" class="choices"></div>
 
@@ -634,9 +678,9 @@ button, .choice, .linkbtn {
       <div id="resultBadge" class="badge"></div>
       <div id="correctAnswerText" style="font-weight:700;margin-bottom:8px;"></div>
       <div id="explanationText" style="line-height:1.8;white-space:pre-wrap;"></div>
-      <div class="actions" style="margin-top:18px">
-        <button id="nextBtn" class="primary">次の問題へ</button>
-      </div>
+    </div>
+    <div class="actions" style="margin-top:18px">
+      <button id="nextBtn" class="primary hidden">次の問題へ</button>
     </div>
   </section>
 
@@ -691,21 +735,48 @@ button, .choice, .linkbtn {
       途中で「回答を終了してサマリーへ」を押すと、その時点までの結果でサマリーを表示できます。<br>
       「問題を見る」を押すと、その問題と解説を再表示します。<br>
       サマリー画面の「不正解だけ復習する」「不正解＋未回答を復習する」で、対象問題だけを続けて解けます。<br>
-      回答状況はlocalStorageに自動保存されるため、同じ端末・同じブラウザなら続きから再開できます。<br>
-      GitHub Pagesで公開した場合も、学習履歴はGitHubではなくスマホ側のブラウザに保存されます。
+      回答状況は端末内に自動保存されます。Googleログイン中は、回答履歴と「あとで復習」がFirestore経由で端末間同期されます。
     </div>
   </section>
 </div>
 
 <script>
 let QUESTIONS = [];
+let CHAPTER_TITLES = {};
+let CHAPTER_DESCRIPTIONS = {};
+let GOLD_CHAPTERS = [];
 
 async function loadQuestions() {
   const response = await fetch("./questions.json", { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`questions.json の読み込みに失敗しました: ${response.status}`);
   }
-  QUESTIONS = await response.json();
+  const data = await response.json();
+  if (Array.isArray(data)) {
+    // 旧形式との互換性を維持
+    QUESTIONS = data;
+    const chapters = [...new Set(QUESTIONS.map(q => q.chapter))].filter(Number.isFinite).sort((a, b) => a - b);
+    CHAPTER_TITLES = Object.fromEntries(chapters.map(ch => [ch, `第${ch}章`]));
+    CHAPTER_DESCRIPTIONS = Object.fromEntries(chapters.map(ch => [ch, `第${ch}章の問題` ]));
+    GOLD_CHAPTERS = chapters;
+    return;
+  }
+
+  if (!data || !Array.isArray(data.questions) || !Array.isArray(data.chapters)) {
+    throw new Error("questions.json の形式が正しくありません。");
+  }
+
+  QUESTIONS = data.questions;
+  CHAPTER_TITLES = Object.fromEntries(
+    data.chapters.map(ch => [Number(ch.chapter), ch.title || `第${ch.chapter}章`])
+  );
+  CHAPTER_DESCRIPTIONS = Object.fromEntries(
+    data.chapters.map(ch => [Number(ch.chapter), ch.description || ch.title || `第${ch.chapter}章の問題`])
+  );
+  GOLD_CHAPTERS = data.chapters
+    .map(ch => Number(ch.chapter))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
 }
 
 
@@ -718,14 +789,17 @@ const state = {
   reviewWrongAndUnanswered: false,
   baseOrderBeforeWrongReview: null,
   reviewAnswers: {},
-  selectedChapters: [1,2,3,4,5,6,7,8],
+  selectedChapters: [],
   allChapterQuestionCount: null,
   bookmarkIds: [],
+  bookmarkChapterFilter: null,
   timerSeconds: 90,
   timerId: null,
   timerStopped: false,
   summaryReviewMode: false,
-  lastView: "menu"
+  lastView: "menu",
+  answerTimes: {},
+  resetAt: 0
 };
 
 const menuView = document.getElementById("menuView");
@@ -771,24 +845,45 @@ const retryWrongUnansweredBtn = document.getElementById("retryWrongUnansweredBtn
 const summaryActions = document.getElementById("summaryActions");
 
 const STORAGE_KEY = "javaGoldSe17StudyProgress.v2";
+const CLOUD_PROGRESS_STATUS = document.getElementById("cloudProgressStatus");
+let progressCloudReady = false;
+window.goldCloudProgressStatus = message => { CLOUD_PROGRESS_STATUS.textContent = message; };
 const BOOKMARK_STORAGE_KEY = "javaGoldSe17Bookmarks.v1";
+const CLOUD_SYNC_STATUS = document.getElementById("cloudSyncStatus");
+const CLOUD_LOGIN_BTN = document.getElementById("cloudLoginBtn");
+const CLOUD_LOGOUT_BTN = document.getElementById("cloudLogoutBtn");
+let cloudSyncEnabled = false;
+let cloudSnapshotReady = false;
+let cloudAccountUid = null;
 
-const CHAPTER_TITLES = {
-  1: "コレクションとジェネリクス",
-  2: "関数型インターフェースとラムダ式",
-  3: "ストリームAPI",
-  4: "モジュールシステム",
-  5: "並列処理",
-  6: "ファイルI/O",
-  7: "JDBC",
-  8: "ローカライズ",
-  9: "基礎知識編",
-  10: "あとで復習",
-  11: "模擬試験1",
-  12: "練習問題まとめ",
-  13: "模擬試験2"
+function setCloudStatus(message, { login = false, logout = false } = {}) {
+  CLOUD_SYNC_STATUS.textContent = message;
+  CLOUD_LOGIN_BTN.hidden = !login;
+  CLOUD_LOGOUT_BTN.hidden = !logout;
+}
+
+// Firebase モジュールから呼び出す。回答履歴は問題IDで統合し、端末間同期する。
+window.goldCloudSetStatus = setCloudStatus;
+window.goldCloudKnownQuestionIds = () => QUESTIONS.map(q=>String(q.id));
+window.goldCloudSetAccount = function (uid) {
+  cloudAccountUid = uid;
+  cloudSyncEnabled = !!uid;
+  cloudSnapshotReady = false;
+  progressCloudReady = false;
+  if (!uid) window.goldCloudProgressStatus("回答履歴：端末内保存（ログインすると同期）");
+  if (!quizView.classList.contains("hidden")) updateBookmarkBox(actualIndexAt(state.currentIndex));
 };
-const GOLD_CHAPTERS = [1,2,3,4,5,6,7,8];
+window.goldCloudApplyBookmarks = function (ids) {
+  const valid = new Set(QUESTIONS.map(q => String(q.id)));
+  state.bookmarkIds = [...new Set(ids.map(String).filter(id => valid.has(id)))];
+  cloudSnapshotReady = true;
+  saveBookmarkIds();
+  if (!quizView.classList.contains("hidden")) updateBookmarkBox(actualIndexAt(state.currentIndex));
+  if (!menuView.classList.contains("hidden")) buildMenu();
+};
+CLOUD_LOGIN_BTN.addEventListener("click", () => window.goldCloudLogin?.());
+CLOUD_LOGOUT_BTN.addEventListener("click", () => window.goldCloudLogout?.());
+
 
 
 function questionSignature() {
@@ -843,17 +938,33 @@ function setBookmarked(actualIndex, checked) {
   }
   saveBookmarkIds();
   updateBookmarkBox(actualIndex);
+  if (cloudSyncEnabled && cloudSnapshotReady && typeof window.goldCloudWriteBookmark === "function") {
+    window.goldCloudWriteBookmark(id, checked);
+  }
+  if (!menuView.classList.contains("hidden")) buildMenu();
 }
 
-function getBookmarkQuestionIndexes() {
+function getBookmarkQuestionIndexes(chapter = null) {
   const bookmarked = new Set(state.bookmarkIds);
   return QUESTIONS
-    .map((q, i) => bookmarked.has(String(q.id)) ? i : null)
+    .map((q, i) => {
+      if (!bookmarked.has(String(q.id))) return null;
+      if (Number.isFinite(chapter) && q.chapter !== chapter) return null;
+      return i;
+    })
     .filter(i => i !== null);
 }
 
 function isBookmarkModeSelected() {
-  return state.selectedChapters.length === 1 && state.selectedChapters[0] === 10;
+  return state.selectedChapters.length === 1 && state.selectedChapters[0] === 0 && !Number.isFinite(state.bookmarkChapterFilter);
+}
+
+function isBookmarkChapterModeSelected() {
+  return Number.isFinite(state.bookmarkChapterFilter);
+}
+
+function isAnyBookmarkModeSelected() {
+  return isBookmarkModeSelected() || isBookmarkChapterModeSelected();
 }
 
 function updateBookmarkBox(actualIndex) {
@@ -876,11 +987,59 @@ function safeReadSavedProgress() {
   }
 }
 
+// 回答の衝突は問題ID単位で解決。新規セッションの明示的なリセットはresetAtで判定する。
+function normalizeCloudProgress(raw) {
+  if (!isSavedProgressCompatible(raw)) return null;
+  const mapped = remapSavedProgress(raw);
+  const ids = QUESTIONS.map(q => String(q.id));
+  const answerTimes = {};
+  const oldTimes = raw.answerTimes || {};
+  const fallback = Date.parse(raw.savedAt) || 1;
+  ids.forEach((id, i) => {
+    if (mapped.answers[i] !== null) {
+      answerTimes[id] = Number(oldTimes[id]) || fallback;
+    }
+  });
+  return { ...mapped, version:2, questionIds:ids, questionCount:ids.length,
+    signature:questionSignature(), answerTimes, resetAt:Number(raw.resetAt)||0 };
+}
+function mergeCloudProgress(a, b) {
+  const left = normalizeCloudProgress(a), right = normalizeCloudProgress(b);
+  if (!left) return right;
+  if (!right) return left;
+  const leftDate = Date.parse(left.savedAt)||0, rightDate=Date.parse(right.savedAt)||0;
+  const newer = rightDate > leftDate ? right : left;
+  const resetAt=Math.max(left.resetAt||0,right.resetAt||0);
+  const ids=QUESTIONS.map(q=>String(q.id));
+  const answers=Array(ids.length).fill(null), answerTimes={};
+  ids.forEach((id,i)=>{
+    const lTime=Number(left.answerTimes[id])||0, rTime=Number(right.answerTimes[id])||0;
+    const winner = rTime > lTime ? right : left;
+    const t=Math.max(lTime,rTime);
+    if (t>0 && t>=resetAt && winner.answers[i]!=null) { answers[i]=winner.answers[i]; answerTimes[id]=t; }
+  });
+  return {...newer, version:2, questionIds:ids, questionCount:ids.length,
+    signature:questionSignature(), answers, answerTimes, resetAt};
+}
+window.goldCloudMergeProgress = mergeCloudProgress;
+window.goldCloudReadProgress = safeReadSavedProgress;
+window.goldCloudApplyProgress = function (remote) {
+  const merged = mergeCloudProgress(safeReadSavedProgress(),remote);
+  if (!merged) return;
+  try {
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(merged));
+    updateSavedProgressBox();
+    // 途中の回答画面を強制的に切り替えない。メニューの「続きから再開」に反映する。
+    if (!menuView.classList.contains('hidden')) updateSavedProgressBox();
+  } catch(e) { console.warn('回答履歴の端末保存に失敗',e); }
+};
+window.goldCloudSetProgressReady = ready => { progressCloudReady=!!ready; };
 function saveStudyProgress(view = "quiz") {
   try {
     if (!QUESTIONS.length) return;
     const payload = {
-      version: 1,
+      version: 2,
+      questionIds: QUESTIONS.map(q => String(q.id)),
       savedAt: new Date().toISOString(),
       questionCount: QUESTIONS.length,
       signature: questionSignature(),
@@ -894,39 +1053,98 @@ function saveStudyProgress(view = "quiz") {
       baseOrderBeforeWrongReview: state.baseOrderBeforeWrongReview,
       reviewAnswers: state.reviewAnswers,
       selectedChapters: state.selectedChapters,
-      allChapterQuestionCount: state.allChapterQuestionCount
+      allChapterQuestionCount: state.allChapterQuestionCount,
+      bookmarkChapterFilter: state.bookmarkChapterFilter,
+      answerTimes: state.answerTimes,
+      resetAt: state.resetAt
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     updateSavedProgressBox();
+    if (progressCloudReady && typeof window.goldCloudWriteProgress === "function") {
+      window.goldCloudWriteProgress(payload);
+    }
   } catch (e) {
     console.warn("学習履歴の保存に失敗しました", e);
   }
 }
 
 function clearStudyProgress() {
-  localStorage.removeItem(STORAGE_KEY);
+  state.answers = Array(QUESTIONS.length).fill(null);
+  state.answerTimes = {};
+  state.resetAt = Date.now();
+  // 空のリセット記録を同期し、旧端末の回答が復活しないようにする。
+  saveStudyProgress("menu");
   updateSavedProgressBox();
   updatePrevNextNavigationButtons();
 }
 
 function isSavedProgressCompatible(saved) {
-  return saved
-    && saved.version === 1
-    && saved.questionCount === QUESTIONS.length
-    && saved.signature === questionSignature()
-    && Array.isArray(saved.answers)
-    && Array.isArray(saved.order);
+  if (!saved || !Array.isArray(saved.answers) || !Array.isArray(saved.order)) return false;
+  // v1の位置ベースデータは、完全に同じ問題構成のときだけ読み込む。
+  if (saved.version === 1) {
+    return saved.questionCount === QUESTIONS.length && saved.signature === questionSignature();
+  }
+  // v2は問題IDを保存し、追加・順序変更後もIDで対応付ける。
+  if (saved.version !== 2 || !Array.isArray(saved.questionIds)) return false;
+  if (saved.questionIds.length !== saved.answers.length) return false;
+  const currentIds = new Set(QUESTIONS.map(q => String(q.id)));
+  return saved.questionIds.some(id => currentIds.has(String(id)));
+}
+
+function remapSavedProgress(saved) {
+  if (saved.version === 1) return saved;
+  const currentById = new Map(QUESTIONS.map((q, i) => [String(q.id), i]));
+  const toNewIndex = oldIndex => {
+    if (!Number.isInteger(oldIndex) || oldIndex < 0 || oldIndex >= saved.questionIds.length) return null;
+    const result = currentById.get(String(saved.questionIds[oldIndex]));
+    return Number.isInteger(result) ? result : null;
+  };
+  const remapOrder = order => {
+    if (!Array.isArray(order)) return null;
+    const seen = new Set();
+    return order.map(toNewIndex).filter(i => {
+      if (i === null || seen.has(i)) return false;
+      seen.add(i);
+      return true;
+    });
+  };
+  const answers = Array(QUESTIONS.length).fill(null);
+  saved.answers.forEach((answer, oldIndex) => {
+    const newIndex = toNewIndex(oldIndex);
+    if (newIndex !== null) answers[newIndex] = answer;
+  });
+  const reviewAnswers = {};
+  if (saved.reviewAnswers && typeof saved.reviewAnswers === 'object') {
+    Object.entries(saved.reviewAnswers).forEach(([oldIndex, answer]) => {
+      const newIndex = toNewIndex(Number(oldIndex));
+      if (newIndex !== null) reviewAnswers[newIndex] = answer;
+    });
+  }
+  const order = remapOrder(saved.order);
+  const currentQuestion = saved.order[saved.currentIndex];
+  const currentIndexInNewData = toNewIndex(currentQuestion);
+  const currentIndex = currentIndexInNewData === null ? 0 : Math.max(0, order.indexOf(currentIndexInNewData));
+  return {
+    ...saved,
+    answers,
+    order,
+    currentIndex,
+    reviewAnswers,
+    baseOrderBeforeWrongReview: remapOrder(saved.baseOrderBeforeWrongReview)
+  };
 }
 
 function updateSavedProgressBox() {
-  const saved = safeReadSavedProgress();
-  if (!isSavedProgressCompatible(saved)) {
+  const raw = safeReadSavedProgress();
+  if (!isSavedProgressCompatible(raw)) {
     savedProgressBox.classList.add("hidden");
     return;
   }
-  const answered = saved.answers.filter(v => v !== null).length;
-  const correct = saved.answers.filter(v => v && v.isCorrect).length;
-  const total = saved.order.length || QUESTIONS.length;
+  const saved = remapSavedProgress(raw);
+  const answered = saved.order.filter(i => saved.answers[i] !== null).length;
+  if (answered === 0) { savedProgressBox.classList.add("hidden"); return; }
+  const correct = saved.order.filter(i => saved.answers[i] && saved.answers[i].isCorrect).length;
+  const total = saved.order.length;
   const savedDate = new Date(saved.savedAt);
   const dateText = Number.isNaN(savedDate.getTime()) ? "保存日時不明" : savedDate.toLocaleString("ja-JP");
   savedProgressText.textContent = `${answered} / ${total}問 回答済み、${correct}問 正解。最終保存: ${dateText}`;
@@ -934,24 +1152,36 @@ function updateSavedProgressBox() {
 }
 
 function restoreStudyProgress() {
-  const saved = safeReadSavedProgress();
-  if (!isSavedProgressCompatible(saved)) {
-    alert("保存済みデータが現在の問題データと一致しないため、読み込めませんでした。");
-    clearStudyProgress();
+  const raw = safeReadSavedProgress();
+  if (!isSavedProgressCompatible(raw)) {
+    alert("保存済みデータと現在の問題データに共通する問題IDがないため、読み込めませんでした。履歴は削除していません。");
     return;
   }
-  state.currentIndex = Math.min(saved.currentIndex || 0, Math.max(0, saved.order.length - 1));
+  const saved = remapSavedProgress(raw);
+  if (!saved.order.length) {
+    alert("保存対象の問題が現在の問題データに存在しません。履歴は削除していません。");
+    return;
+  }
+  state.currentIndex = Math.min(saved.currentIndex || 0, saved.order.length - 1);
   state.answers = saved.answers;
+  state.answerTimes = saved.answerTimes || {};
+  state.resetAt = saved.resetAt || 0;
   state.order = saved.order;
   state.shuffle = !!saved.shuffle;
   state.reviewOnlyWrong = !!saved.reviewOnlyWrong;
   state.reviewWrongAndUnanswered = !!saved.reviewWrongAndUnanswered;
   state.baseOrderBeforeWrongReview = saved.baseOrderBeforeWrongReview || null;
   state.reviewAnswers = saved.reviewAnswers || {};
-  state.selectedChapters = Array.isArray(saved.selectedChapters) ? saved.selectedChapters : [1,2,3,4,5,6,7,8];
+  const validChapters = new Set(GOLD_CHAPTERS);
+  const selected = Array.isArray(saved.selectedChapters)
+    ? saved.selectedChapters.filter(ch => ch === 0 || validChapters.has(ch)) : [];
+  state.selectedChapters = selected.length ? selected : [QUESTIONS[state.order[0]].chapter];
   state.allChapterQuestionCount = Number.isInteger(saved.allChapterQuestionCount) ? saved.allChapterQuestionCount : null;
+  state.bookmarkChapterFilter = Number.isFinite(saved.bookmarkChapterFilter) && validChapters.has(saved.bookmarkChapterFilter)
+    ? saved.bookmarkChapterFilter : null;
   updateShuffleButton();
   renderQuestion(state.currentIndex);
+  saveStudyProgress("quiz");
 }
 
 function answeredCount() {
@@ -969,28 +1199,45 @@ function shuffledArray(arr) {
   return copy;
 }
 function isAllGoldChaptersSelected() {
-  return state.selectedChapters.length === GOLD_CHAPTERS.length
-    && GOLD_CHAPTERS.every(n => state.selectedChapters.includes(n));
+  if (isBookmarkChapterModeSelected()) return false;
+  const chapters = availableChapters();
+  return chapters.length > 0 && state.selectedChapters.length === chapters.length
+    && chapters.every(n => state.selectedChapters.includes(n));
 }
 function getChapterQuestionIndexes(chapter) {
   return QUESTIONS
     .map((q, i) => q.chapter === chapter ? i : null)
     .filter(i => i !== null);
 }
+function availableChapters() {
+  return GOLD_CHAPTERS.filter(chapter => chapter <= 8 && getChapterQuestionIndexes(chapter).length > 0);
+}
 function maxBalancedAllChapterQuestionCount() {
-  const minCount = Math.min(...GOLD_CHAPTERS.map(chapter => getChapterQuestionIndexes(chapter).length));
-  return minCount * GOLD_CHAPTERS.length;
+  const chapters = availableChapters();
+  if (chapters.length === 0) return 0;
+  const minCount = Math.min(...chapters.map(chapter => getChapterQuestionIndexes(chapter).length));
+  return minCount * chapters.length;
 }
 function buildBalancedAllChapterOrder(totalCount) {
-  const perChapter = totalCount / GOLD_CHAPTERS.length;
+  const chapters = availableChapters();
+  if (chapters.length === 0) return [];
+  const perChapter = totalCount / chapters.length;
   const order = [];
-  GOLD_CHAPTERS.forEach(chapter => {
+  chapters.forEach(chapter => {
     const indexes = getChapterQuestionIndexes(chapter);
     order.push(...shuffledArray(indexes).slice(0, perChapter));
   });
   return shuffledArray(order);
 }
 function resetOrder() {
+  if (isBookmarkChapterModeSelected()) {
+    state.order = getBookmarkQuestionIndexes(state.bookmarkChapterFilter);
+    if (state.shuffle) {
+      state.order = shuffledArray(state.order);
+    }
+    return;
+  }
+
   if (isBookmarkModeSelected()) {
     state.order = getBookmarkQuestionIndexes();
     if (state.shuffle) {
@@ -1100,29 +1347,19 @@ function isAnyReviewMode() {
   return state.reviewOnlyWrong || state.reviewWrongAndUnanswered;
 }
 function chapterLabel(chapter) {
-  if (chapter === 9) return "基礎知識編";
-  if (chapter === 10) return "あとで復習";
+  if (chapter === 0) return "あとで復習";
   const title = CHAPTER_TITLES[chapter];
-  return title ? `第${chapter}章：${title}` : `第${chapter}章`;
+  return title ? (chapter >= 11 ? title : `第${chapter}章：${title}`) : `第${chapter}章`;
 }
 function currentModeTitle() {
+  if (isBookmarkChapterModeSelected()) {
+    return `あとで復習（第${state.bookmarkChapterFilter}章）`;
+  }
   if (isAllGoldChaptersSelected()) {
     return state.allChapterQuestionCount ? `全章（${state.allChapterQuestionCount}問）` : "全章";
   }
-  if (state.selectedChapters.length === 1 && state.selectedChapters[0] === 9) {
-    return "基礎知識編";
-  }
-  if (state.selectedChapters.length === 1 && state.selectedChapters[0] === 10) {
+  if (state.selectedChapters.length === 1 && state.selectedChapters[0] === 0) {
     return "あとで復習";
-  }
-  if (state.selectedChapters.length === 1 && state.selectedChapters[0] === 11) {
-    return "模擬試験1";
-  }
-  if (state.selectedChapters.length === 1 && state.selectedChapters[0] === 12) {
-    return "練習問題まとめ";
-  }
-  if (state.selectedChapters.length === 1 && state.selectedChapters[0] === 13) {
-    return "模擬試験2";
   }
   return state.selectedChapters.map(n => chapterLabel(n)).join("・");
 }
@@ -1140,7 +1377,10 @@ function showMenu() {
 function startMode(chapters, options = {}) {
   state.selectedChapters = [...chapters];
   state.allChapterQuestionCount = Number.isInteger(options.allChapterQuestionCount) ? options.allChapterQuestionCount : null;
+  state.bookmarkChapterFilter = Number.isFinite(options.bookmarkChapterFilter) ? options.bookmarkChapterFilter : null;
   state.answers = Array(QUESTIONS.length).fill(null);
+  state.answerTimes = {};
+  state.resetAt = Date.now();
   state.currentIndex = 0;
   state.reviewOnlyWrong = false;
   state.reviewWrongAndUnanswered = false;
@@ -1148,7 +1388,13 @@ function startMode(chapters, options = {}) {
   state.reviewAnswers = {};
   resetOrder();
   if (state.order.length === 0) {
-    alert(isBookmarkModeSelected() ? "あとで復習する問題がまだ登録されていません。各問題画面でチェックを付けてください。" : "この出題範囲にはまだ問題が登録されていません。");
+    if (isBookmarkChapterModeSelected()) {
+      alert(`第${state.bookmarkChapterFilter}章には「あとで復習」に登録された問題がありません。`);
+    } else if (isBookmarkModeSelected()) {
+      alert("あとで復習する問題がまだ登録されていません。各問題画面でチェックを付けてください。");
+    } else {
+      alert("この出題範囲にはまだ問題が登録されていません。");
+    }
     showMenu();
     return;
   }
@@ -1156,44 +1402,107 @@ function startMode(chapters, options = {}) {
   renderQuestion(0);
   saveStudyProgress("quiz");
 }
+function startBookmarkChapterMode(chapter) {
+  const targetChapter = Number(chapter);
+  if (!Number.isFinite(targetChapter) || !GOLD_CHAPTERS.includes(targetChapter)) {
+    alert("復習する章を選択してください。");
+    return;
+  }
+  startMode([targetChapter], { bookmarkChapterFilter: targetChapter });
+}
+
 function startAllChaptersMode() {
   const maxCount = maxBalancedAllChapterQuestionCount();
-  const defaultCount = Math.min(80, maxCount);
-  const input = prompt(`全章から出題する問題数を入力してください。\n8章から均等に出題するため、8の倍数で指定してください。\n指定可能範囲: 8〜${maxCount}問`, String(defaultCount));
+  const chapters = availableChapters();
+  const n = chapters.length;
+  if (n === 0) {
+    alert("まだ問題が登録されていません。教材の追加後に利用できます。");
+    return;
+  }
+  const defaultCount = Math.max(n, Math.floor(Math.min(80, maxCount) / n) * n);
+  const input = prompt(`全章から出題する問題数を入力してください。\n${n}章から均等に出題するため、${n}の倍数で指定してください。\n指定可能範囲: ${n}〜${maxCount}問`, String(defaultCount));
   if (input === null) return;
 
   const count = Number(input);
-  if (!Number.isInteger(count) || count < GOLD_CHAPTERS.length || count > maxCount || count % GOLD_CHAPTERS.length !== 0) {
-    alert(`問題数は8〜${maxCount}の範囲で、8の倍数を指定してください。`);
+  if (!Number.isInteger(count) || count < n || count > maxCount || count % n !== 0) {
+    alert(`問題数は${n}〜${maxCount}の範囲で、${n}の倍数を指定してください。`);
     return;
   }
 
-  startMode(GOLD_CHAPTERS, { allChapterQuestionCount: count });
+  startMode(chapters, { allChapterQuestionCount: count });
 }
 function buildMenu() {
   const bookmarkCount = getBookmarkQuestionIndexes().length;
   const items = [
-    { label: "基礎知識編", chapters: [9], desc: "Java Gold学習前に押さえる基礎知識" },
-    { label: "あとで復習", chapters: [10], desc: `${bookmarkCount}問登録中。チェックした問題だけを出題` },
-    { label: "全章", chapters: GOLD_CHAPTERS, desc: "問題数を指定し、通常8章から均等ランダム出題", isAllChapters: true },
-    { label: "第1章", chapters: [1], desc: "コレクションとジェネリクス" },
-    { label: "第2章", chapters: [2], desc: "関数型インターフェースとラムダ式" },
-    { label: "第3章", chapters: [3], desc: "ストリームAPI" },
-    { label: "第4章", chapters: [4], desc: "モジュールシステム" },
-    { label: "第5章", chapters: [5], desc: "並列処理" },
-    { label: "第6章", chapters: [6], desc: "ファイルI/O" },
-    { label: "第7章", chapters: [7], desc: "JDBC" },
-    { label: "第8章", chapters: [8], desc: "ローカライズ" },
-    { label: "模擬試験1", chapters: [11], desc: "第1回の本番形式演習" },
-    { label: "練習問題まとめ", chapters: [12], desc: "練習問題まとめ" },
-    { label: "模擬試験2", chapters: [13], desc: "第3回の本番形式演習" },
+    { label: "あとで復習", chapters: [0], desc: `${bookmarkCount}問登録中。チェックした問題だけを出題` },
+    { label: "全章", chapters: availableChapters(), desc: "通常章（模擬試験・練習問題まとめを除く）から均等に出題", isAllChapters: true },
+    ...GOLD_CHAPTERS.map(chapter => ({
+      label: chapterLabel(chapter),
+      chapters: [chapter],
+      desc: CHAPTER_DESCRIPTIONS[chapter] || CHAPTER_TITLES[chapter] || `第${chapter}章の問題`
+    }))
   ];
+
   menuButtons.innerHTML = "";
+
+  const reviewCard = document.createElement("div");
+  reviewCard.className = "review-filter-card";
+
+  const title = document.createElement("div");
+  title.className = "review-filter-title";
+  title.textContent = "あとで復習（章指定）";
+
+  const desc = document.createElement("div");
+  desc.className = "review-filter-desc";
+  desc.textContent = "章を選び、その章で「あとで復習」にチェックした問題だけを出題します。";
+
+  const controls = document.createElement("div");
+  controls.className = "review-filter-controls";
+
+  const select = document.createElement("select");
+  select.className = "review-filter-select";
+  select.setAttribute("aria-label", "あとで復習する章");
+  GOLD_CHAPTERS.forEach(chapter => {
+    const option = document.createElement("option");
+    option.value = String(chapter);
+    option.textContent = chapterLabel(chapter);
+    select.appendChild(option);
+  });
+
+  const preferredChapter = Number.isFinite(state.bookmarkChapterFilter) && GOLD_CHAPTERS.includes(state.bookmarkChapterFilter)
+    ? state.bookmarkChapterFilter
+    : GOLD_CHAPTERS[0];
+  if (Number.isFinite(preferredChapter)) select.value = String(preferredChapter);
+
+  const startBtn = document.createElement("button");
+  startBtn.type = "button";
+  startBtn.className = "primary";
+  startBtn.textContent = "この章を復習";
+
+  const countText = document.createElement("div");
+  countText.className = "review-filter-count";
+  const refreshCount = () => {
+    const chapter = Number(select.value);
+    const count = Number.isFinite(chapter) ? getBookmarkQuestionIndexes(chapter).length : 0;
+    countText.textContent = Number.isFinite(chapter) ? `第${chapter}章：${count}問登録中` : "章を選択してください";
+  };
+  select.addEventListener("change", refreshCount);
+  startBtn.addEventListener("click", () => startBookmarkChapterMode(select.value));
+  refreshCount();
+
+  controls.appendChild(select);
+  controls.appendChild(startBtn);
+  reviewCard.appendChild(title);
+  reviewCard.appendChild(desc);
+  reviewCard.appendChild(controls);
+  reviewCard.appendChild(countText);
+  menuButtons.appendChild(reviewCard);
+
   items.forEach(item => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "choice";
-    btn.innerHTML = `<span class="choice-key">▶</span><span><strong>${item.label}</strong><br><span style="color:var(--muted)">${item.desc}</span></span>`;
+    btn.innerHTML = `<span class="choice-key">▶</span><span><strong>${escapeHtml(item.label)}</strong><br><span style="color:var(--muted)">${escapeHtml(item.desc)}</span></span>`;
     btn.addEventListener("click", () => item.isAllChapters ? startAllChaptersMode() : startMode(item.chapters));
     menuButtons.appendChild(btn);
   });
@@ -1319,6 +1628,8 @@ function isJavaCodeLine(line) {
   const trimmed = String(line ?? "").trim();
 
   if (trimmed === "") return true;
+  // Oracle Gold: preserve SQL*Plus/RMAN prompts and SQL output in monospaced blocks.
+  if (/^(?:SQL>|RMAN>|SELECT\b|FROM\b|WHERE\b|TO_TIMESTAMP\s*\(|MTTR_TARGET_FOR_ESTIMATE\b|[-]{4,}|[0-9]+\s+[0-9.]+\s*$)/i.test(trimmed)) return true;
   if (isCodeFileHeaderLine(trimmed)) return true;
   if (/^(?:package|import|module|open\s+module)\b/.test(trimmed)) return true;
   if (/^(?:public|protected|private|static|final|abstract|sealed|non-sealed|class|interface|record|enum)\b/.test(trimmed)) return true;
@@ -1371,13 +1682,19 @@ function formatQuestionText(text) {
   function flush() {
     const text = buffer.join("\n").replace(/\n+$/g, "");
     if (text.trim() !== "") {
-      parts.push({ type: mode, text });
+      parts.push({ type: mode === "fenced" ? "code" : mode, text });
     }
     buffer = [];
   }
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      flush();
+      mode = mode === "fenced" ? "text" : "fenced";
+      continue;
+    }
+    if (mode === "fenced") { buffer.push(line); continue; }
     const next = i + 1 < lines.length ? lines[i + 1] : "";
     const startsCode =
       isCodeFileHeaderLine(line) ||
@@ -1413,6 +1730,46 @@ function formatQuestionText(text) {
   return renderQuestionTextParts(parts);
 }
 
+let pendingSelections = new Set();
+
+function isMultipleChoiceQuestion(q) {
+  return q.multiple === true || Array.isArray(q.correctChoice);
+}
+
+function normalizeChoiceList(value) {
+  if (Array.isArray(value)) return [...value].sort();
+  if (typeof value === "string" && value.includes(",")) return value.split(",").map(v => v.trim()).filter(Boolean).sort();
+  return value ? [value] : [];
+}
+
+function isAnswerCorrect(selected, q) {
+  const selectedList = normalizeChoiceList(selected);
+  const correctList = normalizeChoiceList(q.correctChoice);
+  return selectedList.length === correctList.length && selectedList.every((v, i) => v === correctList[i]);
+}
+
+function updateNextButton(q, index) {
+  const ans = isAnyReviewMode() ? state.reviewAnswers[actualIndexAt(index)] || null : state.answers[actualIndexAt(index)];
+
+  if (ans) {
+    nextBtn.classList.remove("hidden");
+    nextBtn.textContent = index === currentVisibleQuestionsLength() - 1 ? "結果を見る" : "次の問題へ";
+    nextBtn.dataset.action = "next";
+    return;
+  }
+
+  if (isMultipleChoiceQuestion(q)) {
+    nextBtn.classList.remove("hidden");
+    nextBtn.textContent = "回答を確定する";
+    nextBtn.dataset.action = "confirm-multiple";
+    return;
+  }
+
+  // 単一選択は選択肢クリック時に即時回答するため、未回答時は進行ボタンを表示しない。
+  nextBtn.classList.add("hidden");
+  nextBtn.dataset.action = "next";
+}
+
 function renderQuestion(index) {
   state.summaryReviewMode = false;
   const q = orderedQuestionAt(index);
@@ -1434,16 +1791,33 @@ function renderQuestion(index) {
   let ans = isAnyReviewMode()
     ? state.reviewAnswers[actualIndex] || null
     : state.answers[actualIndex];
+  pendingSelections = new Set();
   choicesEl.innerHTML = "";
-  ["A", "B", "C", "D"].forEach(key => {
+  const correctList = normalizeChoiceList(q.correctChoice);
+  const selectedList = normalizeChoiceList(ans ? ans.selected : []);
+  Object.keys(q.choices).forEach(key => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "choice";
     btn.innerHTML = `<span class="choice-key">${key}</span><span>${escapeHtml(q.choices[key])}</span>`;
     if (ans) {
       btn.disabled = true;
-      if (key === q.correctChoice) btn.classList.add("correct");
-      if (ans.selected && key === ans.selected && key !== q.correctChoice) btn.classList.add("incorrect");
+      if (correctList.includes(key)) btn.classList.add("correct");
+      if (selectedList.includes(key) && !correctList.includes(key)) btn.classList.add("incorrect");
+    } else if (isMultipleChoiceQuestion(q)) {
+      btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", () => {
+        if (pendingSelections.has(key)) {
+          pendingSelections.delete(key);
+          btn.classList.remove("selected");
+          btn.setAttribute("aria-pressed", "false");
+        } else {
+          pendingSelections.add(key);
+          btn.classList.add("selected");
+          btn.setAttribute("aria-pressed", "true");
+        }
+        updateNextButton(q, state.currentIndex);
+      });
     } else {
       btn.addEventListener("click", () => submitAnswer(key));
     }
@@ -1455,7 +1829,7 @@ function renderQuestion(index) {
   } else {
     explanationBox.classList.add("hidden");
   }
-  nextBtn.textContent = index === currentVisibleQuestionsLength() - 1 ? "結果を見る" : "次の問題へ";
+  updateNextButton(q, index);
   updateProgress();
   updateJumpQuestionButton();
   updatePrevNextNavigationButtons();
@@ -1474,20 +1848,23 @@ function renderQuestion(index) {
 function submitAnswer(selected) {
   const actualIndex = actualIndexAt(state.currentIndex);
   const q = QUESTIONS[actualIndex];
-  const isCorrect = selected === q.correctChoice;
+  const normalizedSelected = isMultipleChoiceQuestion(q) ? [...selected].sort() : selected;
+  const isCorrect = isAnswerCorrect(normalizedSelected, q);
 
   if (isAnyReviewMode()) {
     state.reviewAnswers[actualIndex] = {
-      selected,
+      selected: normalizedSelected,
       isCorrect
     };
   } else {
     state.answers[actualIndex] = {
-      selected,
+      selected: normalizedSelected,
       isCorrect
     };
+    state.answerTimes[questionIdAt(actualIndex)] = Date.now();
   }
 
+  pendingSelections = new Set();
   renderQuestion(state.currentIndex);
 }
 
@@ -1514,7 +1891,7 @@ function showExplanation(isCorrect, q, reviewMode) {
     resultBadge.className = "badge ng";
   }
 
-  correctAnswerText.textContent = `正解: ${q.correctChoice}. ${q.correctText}`;
+  correctAnswerText.textContent = `正解: ${Array.isArray(q.correctChoice) ? q.correctChoice.join(", ") : q.correctChoice}. ${q.correctText}`;
   explanationText.textContent = q.explanation;
 }
 
@@ -1613,19 +1990,23 @@ function renderReview(actualIndex, displayIndex = state.order.indexOf(actualInde
   updateBookmarkBox(actualIndex);
 
   choicesEl.innerHTML = "";
-  ["A", "B", "C", "D"].forEach(key => {
+  const correctList = normalizeChoiceList(q.correctChoice);
+  const selectedList = normalizeChoiceList(ans ? ans.selected : []);
+  Object.keys(q.choices).forEach(key => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "choice";
     btn.disabled = true;
     btn.innerHTML = `<span class="choice-key">${key}</span><span>${escapeHtml(q.choices[key])}</span>`;
-    if (key === q.correctChoice) btn.classList.add("correct");
-    if (ans && ans.selected && key === ans.selected && key !== q.correctChoice) btn.classList.add("incorrect");
+    if (correctList.includes(key)) btn.classList.add("correct");
+    if (selectedList.includes(key) && !correctList.includes(key)) btn.classList.add("incorrect");
     choicesEl.appendChild(btn);
   });
 
   showExplanation(ans ? ans.isCorrect : false, q, true);
+  nextBtn.classList.remove("hidden");
   nextBtn.textContent = "サマリーへ戻る";
+  nextBtn.dataset.action = "summary";
   updatePrevNextNavigationButtons();
 }
 
@@ -1658,6 +2039,20 @@ nextBtn.addEventListener("click", () => {
     renderSummary();
     return;
   }
+
+  const actualIndex = actualIndexAt(state.currentIndex);
+  const q = QUESTIONS[actualIndex];
+  const ans = isAnyReviewMode() ? state.reviewAnswers[actualIndex] || null : state.answers[actualIndex];
+
+  if (isMultipleChoiceQuestion(q) && !ans) {
+    if (pendingSelections.size === 0) {
+      alert("少なくとも1つ選択してください。");
+      return;
+    }
+    submitAnswer([...pendingSelections]);
+    return;
+  }
+
   if (state.currentIndex >= currentVisibleQuestionsLength() - 1) {
     renderSummary();
     return;
@@ -1691,6 +2086,8 @@ shuffleBtn.addEventListener("click", () => {
     const ok = confirm("現在の回答状況をリセットして、出題順を切り替えます。よろしいですか？");
     if (!ok) return;
     state.answers = Array(QUESTIONS.length).fill(null);
+    state.answerTimes = {};
+    state.resetAt = Date.now();
     state.currentIndex = 0;
   }
   state.reviewOnlyWrong = false;
@@ -1765,6 +2162,8 @@ retryWrongUnansweredBtn.addEventListener("click", () => {
 
 restartBtn.addEventListener("click", () => {
   state.answers = Array(QUESTIONS.length).fill(null);
+  state.answerTimes = {};
+  state.resetAt = Date.now();
   state.currentIndex = 0;
   state.reviewOnlyWrong = false;
   state.reviewWrongAndUnanswered = false;
@@ -1782,6 +2181,9 @@ async function initApp() {
     loadBookmarkIds();
     state.answers = Array(QUESTIONS.length).fill(null);
     state.order = Array.from({length: QUESTIONS.length}, (_, i) => i);
+    if (!Array.isArray(state.selectedChapters) || state.selectedChapters.length === 0 || !state.selectedChapters.every(ch => GOLD_CHAPTERS.includes(ch))) {
+      state.selectedChapters = GOLD_CHAPTERS.length ? [GOLD_CHAPTERS[GOLD_CHAPTERS.length - 1]] : [];
+    }
     buildMenu();
     resetOrder();
     updateShuffleButton();
@@ -1794,7 +2196,7 @@ async function initApp() {
         <div class="badge ng">読み込みエラー</div>
         <div style="line-height:1.8;">
           questions.json を読み込めませんでした。<br>
-          HTMLファイルを直接開いている場合は、READMEの手順に沿って localhost で開いてください。<br>
+          HTMLファイルを直接開いている場合は、ローカルサーバー（localhost）またはGitHub PagesなどのWebサーバーから開いてください。<br>
           詳細: ${error.message}
         </div>
       </div>`;
@@ -1802,7 +2204,177 @@ async function initApp() {
   }
 }
 
-initApp();
+window.studyAppReady = initApp();
+</script>
+
+<!-- FirebaseプロジェクトのWebアプリ設定をコピーしてください。ここに秘密鍵は置かないでください。 -->
+<script>
+window.GOLD_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC5u-bu6GXMeU7CJs6Dp8tJymPjeoMott4",
+  authDomain: "it-certification-study.firebaseapp.com",
+  projectId: "it-certification-study",
+  appId: "1:928484958200:web:47b4e6235960deea0d800d"
+};
+</script>
+<script type="module">
+await window.studyAppReady;
+const config = window.GOLD_FIREBASE_CONFIG;
+const configured = Boolean(config?.apiKey && config?.authDomain && config?.projectId && config?.appId);
+if (!configured) {
+  window.goldCloudSetStatus("現在は端末内保存です。端末間同期を使うにはFirebaseの設定が必要です。");
+} else {
+  try {
+    const [{initializeApp}, {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, signOut}, {getFirestore, collection, doc, getDocs, setDoc, deleteDoc, onSnapshot, runTransaction}] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
+    ]);
+    const app = initializeApp(config);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    let stopWatching = null;
+    let stopProgressWatching = null;
+    let progressWriteQueue = Promise.resolve();
+    let progressReady = false;
+    let currentUid = null;
+    let generation = 0;
+    const provider = new GoogleAuthProvider();
+    window.goldCloudLogin = async () => {
+      try {
+        window.goldCloudSetStatus("Googleログイン中…");
+        await signInWithPopup(auth,provider);
+      } catch(e) {
+        if (['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code)) {
+          await signInWithRedirect(auth,provider);
+          return;
+        }
+        window.goldCloudSetStatus("ログインに失敗しました: " + e.message,{login:true});
+      }
+    };
+    window.goldCloudLogout = async () => { await signOut(auth); };
+    window.goldCloudWriteBookmark = async (id, checked) => {
+      const uid = currentUid;
+      if (!uid) return;
+      try {
+        const ref = doc(db,'users',uid,'javaGoldSe17Bookmarks',id);
+        if (checked) await setDoc(ref,{saved:true,updatedAt:Date.now()});
+        else await deleteDoc(ref);
+        if (uid===currentUid) window.goldCloudSetStatus("Googleアカウントで同期中（変更を保存しました）",{logout:true});
+      } catch(e) {
+        console.error('Bookmark synchronization failed',e);
+        window.goldCloudSetStatus("同期エラー: 通信状態やFirestoreの権限設定を確認してください。",{logout:true});
+      }
+    };
+    const progressRefFor = uid => doc(db,'users',uid,'javaGoldSe17StudyProgress','current');
+    async function writeMergedProgress(uid, localProgress) {
+      const ref = progressRefFor(uid);
+      return runTransaction(db,async tx=>{
+        const snap = await tx.get(ref);
+        const merged = window.goldCloudMergeProgress(localProgress,snap.exists()?snap.data().payload:null);
+        if (merged) tx.set(ref,{payload:merged,updatedAt:Date.now()});
+        return merged;
+      });
+    }
+    window.goldCloudWriteProgress = payload => {
+      const uid = currentUid;
+      if (!uid || !progressReady) return;
+      progressWriteQueue = progressWriteQueue.catch(()=>{}).then(async()=>{
+        if(uid!==currentUid) return;
+        try {
+          const merged=await writeMergedProgress(uid,payload);
+          if(uid===currentUid && merged) window.goldCloudApplyProgress(merged);
+          window.goldCloudProgressStatus('回答履歴：同期済み');
+        } catch(e) {
+          console.error('Progress sync failed',e);
+          window.goldCloudProgressStatus('回答履歴：同期失敗（端末内には保存済み）');
+        }
+      });
+    };
+    async function startProgressSync(user, token) {
+      window.goldCloudProgressStatus('回答履歴：既存データを統合中…');
+      progressReady=false;
+      window.goldCloudSetProgressReady(false);
+      try {
+        const local=window.goldCloudReadProgress();
+        if(local && !localStorage.getItem('javaGoldSe17ProgressBackupBeforeCloud.v1')) {
+          localStorage.setItem('javaGoldSe17ProgressBackupBeforeCloud.v1',JSON.stringify(local));
+        }
+        const merged=await writeMergedProgress(user.uid,local);
+        if(token!==generation) return;
+        if(merged) window.goldCloudApplyProgress(merged);
+        progressReady=true;
+        window.goldCloudSetProgressReady(true);
+        stopProgressWatching=onSnapshot(progressRefFor(user.uid),snapshot=>{
+          if(token!==generation || !snapshot.exists()) return;
+          const received=snapshot.data().payload;
+          if(received) window.goldCloudApplyProgress(received);
+          window.goldCloudProgressStatus('回答履歴：Googleアカウントで同期中');
+        },e=>{
+          console.error('Progress listener failed',e);
+          window.goldCloudProgressStatus('回答履歴：受信エラー（Firestoreルールを確認）');
+        });
+        // 初回同期の実行中に回答を進めた場合も、最新の端末データを反映する。
+        const after=window.goldCloudReadProgress();
+        if(after && (Date.parse(after.savedAt)||0)>(Date.parse(local?.savedAt)||0)) {
+          window.goldCloudWriteProgress(after);
+        }
+      } catch(e) {
+        console.error('Progress initial sync failed',e);
+        window.goldCloudProgressStatus('回答履歴：同期を開始できません（ルール・通信を確認）');
+      }
+    }
+    // ログイン直後はクラウドを優先。初回のみ、クラウドが空の場合に旧端末内登録を引き継ぐ。
+    onAuthStateChanged(auth, async user => {
+      ++generation;
+      const token = generation;
+      if (stopWatching) { stopWatching(); stopWatching = null; }
+      if (stopProgressWatching) { stopProgressWatching(); stopProgressWatching = null; }
+      progressReady=false;
+      window.goldCloudSetProgressReady(false);
+      currentUid = user?.uid || null;
+      window.goldCloudSetAccount(currentUid);
+      if (!user) {
+        window.goldCloudSetStatus("端末内保存中。別端末と共有するにはGoogleでログインしてください。",{login:true});
+        return;
+      }
+      window.goldCloudSetStatus("クラウドの復習リストを読み込み中…",{logout:true});
+      startProgressSync(user,token);
+      const ref = collection(db,'users',user.uid,'javaGoldSe17Bookmarks');
+      try {
+        const previousCloudUid = localStorage.getItem('javaGoldSe17CloudAccount.v1');
+        const initial = await getDocs(ref);
+        if (token!==generation) return;
+        if (initial.empty && !previousCloudUid) {
+          const local = JSON.parse(localStorage.getItem('javaGoldSe17Bookmarks.v1')||'[]');
+          if (Array.isArray(local) && local.length) {
+            const validIds = new Set(window.goldCloudKnownQuestionIds?.() || []);
+            // 最初のログイン時の既存登録をクラウドへ移行。
+            await Promise.all(local.filter(id=>validIds.has(String(id))).map(id =>
+              setDoc(doc(ref,String(id)),{saved:true,updatedAt:Date.now()})
+            ));
+            if (token!==generation) return;
+          }
+        }
+        localStorage.setItem('javaGoldSe17CloudAccount.v1',user.uid);
+        stopWatching = onSnapshot(ref, snapshot => {
+          if (token!==generation) return;
+          window.goldCloudApplyBookmarks(snapshot.docs.filter(d=>d.data().saved===true).map(d=>d.id));
+          window.goldCloudSetStatus("Googleアカウントで同期中："+(user.email||'ログイン済み')+"（変更は他端末に反映されます）",{logout:true});
+        },e=>{
+          console.error('Bookmark listener failed',e);
+          window.goldCloudSetStatus("同期エラー: Firestoreのルールや接続を確認してください。",{logout:true});
+        });
+      } catch(e) {
+        console.error('Bookmark initial sync failed',e);
+        window.goldCloudSetStatus("同期を開始できません: "+e.message,{logout:true});
+      }
+    });
+    getRedirectResult(auth).catch(e=>console.warn('Google redirect sign-in failed',e));
+  } catch(e) {
+    console.error('Cloud SDK failed',e);
+    window.goldCloudSetStatus("Firebaseを読み込めません。端末内保存を使用します。");
+  }
+}
 </script>
 </body>
 </html>
